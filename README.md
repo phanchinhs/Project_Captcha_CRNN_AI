@@ -157,15 +157,3 @@ python scripts/generate_synthetic_data.py -n 500 -o data/raw
 python main.py split
 ```
 
----
-
-## 👥 Nhóm tác giả thực hiện (Nhóm 20)
-
-Đề tài Bài tập lớn học phần **Trí tuệ nhân tạo** — Khoa Công nghệ Thông tin, **Trường Đại học Công nghệ Đông Á (EAUT)**:
-
-| STT | Mã sinh viên | Họ và tên | Nhiệm vụ chính |
-| :-: | :---: | :--- | :--- |
-| 1 | `20231042` | **Trịnh Phan Chính** | Thu thập dữ liệu, huấn luyện CRNN trên Colab GPU, tích hợp hệ thống |
-| 2 | `20231261` | **Võ Bảo Châu** | Xây dựng pipeline tiền xử lý ảnh số và đánh giá thực nghiệm |
-| 3 | `20231155` | **Ngô Hoàng Chiến** | Tổ chức phân chia dữ liệu và phát triển giao diện Desktop PyQt6 |
-| 4 | `20231150` | **Bùi Hoài Nam** | Thiết kế kiến trúc CRNN + CTC và biên soạn báo cáo khoa học |
