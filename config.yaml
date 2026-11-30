@@ -1,0 +1,51 @@
+# Cấu hình chung cho project nhận dạng captcha
+# Thay đổi cho phù hợp với bộ dữ liệu của bạn
+
+data:
+  raw_dir: "data/raw"
+  train_dir: "data/train"
+  val_dir: "data/val"
+  test_dir: "data/test"
+  # Tên file ảnh chính là nhãn, ví dụ: a5B3C.png -> "a5B3C"
+
+preprocessing:
+  image_width: 160
+  image_height: 60
+  grayscale: true
+  # none | threshold | otsu | adaptive
+  binarize_method: threshold
+  binarize_threshold: 200  # chữ ~128-200, nền ~210-250 => 200 tách tốt
+  invert: false
+  augmentation: true  # bật tăng cường dữ liệu khi huấn luyện (dịch chuyển nhẹ)
+  # remove_line: true = xóa đường gạch ngang trước khi binarize (phase 2).
+  # Mặc định false để tương thích checkpoint cũ; bật rồi train lại từ đầu.
+  remove_line: false
+  line_min_length: 40  # vệt tối liên tục dài hơn ngưỡng này thì coi là gạch ngang
+
+model:
+  #  | v2 (5 conv-block + 5 head) | crnn (CNN + BiLSTM + CTC, phase 3)
+  arch: crnn
+  # dropout trong các lớp FC (0.0 = tắt, dùng cho chế độ overfit)
+  dropout: 0.5
+  # Bộ ký tự captcha. Thêm/xóa ký tự cho đúng với dữ liệu của bạn.
+  alphabet: "abcdefghijklmnopqrstuvwxyz"
+  label_len: 5           # số ký tự cố định trong captcha
+
+training:
+  optimizer: adamw  # adam | adamw
+  batch_size: 32
+  epochs: 50
+  lr: 0.001
+  weight_decay: 0.0001
+  val_split: 0.1
+  seed: 42
+  # overfit: true = học thuộc toàn bộ train_dir để đoán đúng 100% tập train
+  # (dùng kèm cờ --overfit, nên chạy trên Colab GPU)
+  overfit: false
+
+checkpoint:
+  save_dir: "models"
+  best_model_name: "best_model.pt"
+
+predict:
+  confidence_threshold: 0.6
