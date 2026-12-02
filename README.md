@@ -1,49 +1,75 @@
+---
+title: Captcha OCR CRNN BiLSTM CTC
+emoji: 🔐
+colorFrom: blue
+colorTo: green
+sdk: docker
+app_port: 7860
+pinned: true
+---
+
 # 🔐 Captcha Recognition using CRNN + BiLSTM + CTC Loss
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.8%2B-5C3EE8?logo=opencv&logoColor=white)](https://opencv.org/)
-[![PyQt6](https://img.shields.io/badge/GUI-PyQt6-41CD52?logo=qt&logoColor=white)](https://pypi.org/project/PyQt6/)
-[![Accuracy](https://img.shields.io/badge/Test%20Char%20Acc-94.56%25-brightgreen)](#kết-quả-thực-nghiệm)
-[![Exact Match](https://img.shields.io/badge/Test%20Exact%20Match-86.40%25-blue)](#kết-quả-thực-nghiệm)
+[![PyQt6](https://img.shields.io/badge/Desktop%20GUI-PyQt6-41CD52?logo=qt&logoColor=white)](https://pypi.org/project/PyQt6/)
+[![Hugging Face Spaces](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Live%20Web%20Demo-FFD21E)](https://huggingface.co/spaces/phanchinhs/captcha-crnn-ocr)
+[![Accuracy](https://img.shields.io/badge/Test%20Char%20Acc-94.56%25-brightgreen)](#4-kết-quả-thực-nghiệm)
+[![Exact Match](https://img.shields.io/badge/Test%20Exact%20Match-86.40%25-blue)](#4-kết-quả-thực-nghiệm)
 
-Hệ thống nhận dạng và giải mã **Captcha chữ 5 ký tự** tự động theo hướng tiếp cận học sâu đầu-cuối (**End-to-End Sequence Recognition**), kết hợp mạng tích chập **CNN (VGG-style)**, mạng hồi quy hai chiều **Bidirectional LSTM (BiLSTM)** và hàm mất mát **CTC (Connectionist Temporal Classification)**, đi kèm ứng dụng giao diện **Desktop PyQt6** và công cụ dòng lệnh **CLI**.
+> 🌐 **Trải nghiệm Trực tiếp trên Trình duyệt (Hugging Face Spaces — Không cần cài đặt):**
+> **[https://huggingface.co/spaces/phanchinhs/captcha-crnn-ocr](https://huggingface.co/spaces/phanchinhs/captcha-crnn-ocr)** *(Hỗ trợ kéo–thả ảnh Captcha bất kỳ hoặc bấm chọn ảnh mẫu từ tập Test để giải mã ngay trên trình duyệt).*
+
+Hệ thống nhận dạng và giải mã **Captcha chữ 5 ký tự** tự động theo hướng tiếp cận học sâu đầu-cuối (**End-to-End Sequence Recognition**), kết hợp mạng tích chập **CNN (VGG-style)**, mạng hồi quy hai chiều **Bidirectional LSTM (BiLSTM)** và hàm mất mát **CTC (Connectionist Temporal Classification)**, đi kèm **Web Demo Gradio**, ứng dụng **Desktop PyQt6** đa luồng và công cụ dòng lệnh **CLI**.
 
 ---
 
-## 📌 Tổng quan bài toán
+## 1. Giao diện thực tế & Đường cong huấn luyện
+
+| Nhận dạng kéo–thả kèm Độ tin cậy (PyQt6 Desktop) | Theo dõi Huấn luyện Đa luồng (`QThread`) |
+| :---: | :---: |
+| ![Nhận dạng Captcha](docs/screenshots/01_single_prediction_gui.png) | ![Theo dõi huấn luyện](docs/screenshots/02_training_monitor_gui.png) |
+
+### 📈 Quá trình hội tụ mô hình (`models/training_curve.png`)
+![Training Curve](models/training_curve.png)
+
+---
+
+## 2. Tổng quan bài toán & Thách thức kỹ thuật
 
 * **Đầu vào:** Ảnh Captcha kích thước `160 × 60` pixel, gồm **5 ký tự chữ thường** (`a–z`, 26 lớp).
-* **Đặc trưng thách thức:**
-  1. **Chữ dạng hạt chấm (Dotted Font):** Các nét chữ cấu thành từ các điểm chấm rời rạc thay vì nét liền, phá vỡ các bộ dò biên truyền thống.
-  2. **Đường gạch ngang xuyên tâm (Strike-through Noise):** Đường nhiễu cắt ngang qua thân cả 5 ký tự ở vị trí ngẫu nhiên, nối dính các chữ cái và làm biến dạng nét chữ.
-  3. **Độ tương phản thấp:** Nền xám sáng (`210–250`) chiếm `~98.5%` diện tích ảnh, chữ xám đậm (`90–200`) khiến phân ngưỡng tự động toàn cục Otsu dễ bị lệch.
+* **Đặc trưng gây nhiễu mạnh:**
+  1. **Chữ dạng hạt chấm (Dotted Font):** Các nét chữ cấu thành từ các điểm chấm rời rạc thay vì nét liền, làm gãy các thuật toán tìm contour/cắt ký tự truyền thống.
+  2. **Đường gạch ngang xuyên tâm (Strike-through Noise):** Đường nhiễu cắt ngang qua thân cả 5 ký tự ở vị trí ngẫu nhiên, nối dính các chữ cái liền kề.
+  3. **Độ tương phản lệch:** Nền sáng chiếm `~98.5%` diện tích ảnh khiến phân ngưỡng tự động toàn cục Otsu dễ bị lệch ngưỡng.
 * **Đầu ra:** Chuỗi văn bản 5 ký tự giải mã chính xác cùng chỉ số độ tin cậy (**Confidence Score**).
 
 ---
 
-## 🏗️ Kiến trúc mô hình CRNN + CTC
+## 3. Sơ đồ Kiến trúc hệ thống & Luồng suy luận CRNN + CTC
 
-Thay vì cắt lẻ từng chữ cái, mô hình **CRNN** (`src/model_crnn.py`) xử lý toàn bộ bức ảnh dưới dạng chuỗi đặc trưng không gian – thời gian:
+```mermaid
+flowchart LR
+    Input["Ảnh RGB gốc\n(160 × 60 × 3)"]
+    Pre["Tiền xử lý OpenCV\nGrayscale + Nhị phân T=200\n(1 × 60 × 160)"]
+    CNN["VGG-Style CNN Backbone\n5 khối Conv2d + BN + ReLU\n(512 × 3 × 10)"]
+    Pool["AdaptiveAvgPool2d((1, 10))\nChuỗi đặc trưng không gian\n(T=10, B, 512)"]
+    LSTM["2-Layer BiLSTM\nNgữ cảnh thuận–nghịch\n(T=10, B, 512)"]
+    FC["Linear(512 → 27) + LogSoftmax\n26 chữ a-z + 1 nhãn Blank"]
+    Decode["Greedy CTC Decoding\nGộp lặp & Bỏ Blank\n(VD: 'a-blank-a-b-o-s' → 'aabos')"]
 
-1. **Tiền xử lý (`src/preprocessing.py`):**
-   * Chuyển ảnh màu RGB sang ảnh xám 1 kênh (**Grayscale**).
-   * Phân ngưỡng nhị phân cố định tại ngưỡng tối ưu `T = 200` (**Fixed Binary Thresholding**), tách biệt hoàn toàn hạt chấm chữ khỏi nền sáng.
-   * Chuẩn hóa kích thước về `160 × 60` và đưa dải giá trị pixel về `[0, 1]`.
-2. **Khối trích xuất đặc trưng tích chập (VGG-style CNN Backbone):**
-   * Gồm 5 khối `Conv2d (3×3) + BatchNorm2d + ReLU`.
-   * 4 khối đầu áp dụng `MaxPool2d(2×2)`, khối thứ 5 giữ nguyên độ phân giải không gian (`512` kênh).
-   * Tầng `AdaptiveAvgPool2d((1, 10))` gom chiều cao về `1` và chia chiều ngang thành chuỗi `T = 10` bước thời gian (`[10, B, 512]`).
-3. **Khối mô hình hóa chuỗi ngữ cảnh (2-Layer Bidirectional LSTM):**
-   * Gồm 2 lớp BiLSTM xếp chồng (`hidden_size = 256` mỗi chiều $\rightarrow$ `512` chiều hợp nhất, `dropout = 0.3`).
-   * Liên kết ngữ cảnh hai chiều thuận – nghịch để bù đắp thông tin cho các ký tự bị đường gạch ngang đè mất nét.
-4. **Tầng phiên mã và giải mã (CTC Projection & Greedy Decoding):**
-   * Tầng `Linear(512 → 27)` + `LogSoftmax` ánh xạ về 26 chữ cái `a–z` và 1 nhãn trống (`blank = 26`).
-   * Giải mã tham lam (**Greedy CTC Decoding**): lấy `argmax` theo từng bước thời gian, gộp ký tự trùng liên tiếp và loại bỏ `blank`.
+    Input --> Pre --> CNN --> Pool --> LSTM --> FC --> Decode
+```
+
+1. **Tiền xử lý (`src/preprocessing.py`):** Chuyển ảnh xám 1 kênh, phân ngưỡng nhị phân cố định tại `T = 200` tách hạt chấm chữ khỏi nền sáng, chuẩn hóa về `[0, 1]`.
+2. **Trích xuất đặc trưng (5-Block CNN):** 4 khối đầu giảm chiều không gian qua `MaxPool2d(2×2)`, khối thứ 5 trích xuất `512` kênh đặc trưng, sau đó `AdaptiveAvgPool2d((1, 10))` ánh xạ chiều ngang bức ảnh thành chuỗi `T = 10` bước thời gian mà **không cần cắt lẻ từng ký tự**.
+3. **Mô hình hóa chuỗi hai chiều (2-Layer BiLSTM):** Liên kết ngữ cảnh hai chiều trái – phải để suy luận chính xác các nét chữ bị đường gạch ngang đè khuất.
+4. **Giải mã CTC (`blank = 26`):** Cho phép phân biệt hai ký tự giống nhau đứng cạnh nhau (ví dụ chuỗi `aabos` được phát ra dạng `a - blank - a - b - o - s`) với một ký tự kéo dài qua nhiều cột ảnh.
 
 ---
 
-## 📊 Kết quả thực nghiệm
+## 4. Kết quả thực nghiệm
 
 Đánh giá độc lập trên tập kiểm thử **500 ảnh Captcha thực tế** (`data/test`) và tập **500 ảnh Captcha tổng hợp**:
 
@@ -54,106 +80,52 @@ Thay vì cắt lẻ từng chữ cái, mô hình **CRNN** (`src/model_crnn.py`) 
 | **CRNN + BiLSTM + CTC (Đề xuất)** | **4.74M** | **Real Captcha** | **94.56%** | **86.40% (432/500)** | **113 FPS (8.8 ms/ảnh)** |
 | **CRNN + BiLSTM + CTC (Đề xuất)** | **4.74M** | **Synthetic** | **99.80%** | **99.20% (496/500)** | **113 FPS (8.8 ms/ảnh)** |
 
-> **Nhận xét:** Chỉ với **+4.8%** số lượng tham số tăng thêm so với CNN v2, kiến trúc **CRNN + CTC** nâng độ chính xác giải mã toàn chuỗi từ **49.80%** lên **86.40%** (+36.6% tuyệt đối), vượt xa mức kỳ vọng độc lập lý thuyết $(0.9456)^5 = 75.58\%$ nhờ cơ chế học ngữ cảnh hai chiều của BiLSTM.
-
 ---
 
-## 📂 Cấu trúc thư mục dự án
+## 5. Cấu trúc thư mục
 
 ```text
-Project_capcha/
-├── config.yaml                      # Tệp cấu hình trung tâm (đường dẫn, tiền xử lý, mô hình, huấn luyện)
-├── main.py                          # Điểm vào CLI điều phối: train | predict | evaluate | split | gui
-├── requirements.txt                 # Danh sách thư viện phụ thuộc
-├── README.md                        # Tài liệu hướng dẫn dự án
-├── data/
-│   ├── raw/                         # Thư mục đặt ảnh gốc chưa chia (nếu dùng lệnh split)
-│   ├── train/                       # 5.000 ảnh Captcha huấn luyện (nhãn là tên tệp: <label>.png)
-│   ├── val/                         # Thư mục validation tùy chọn (mặc định tự tách 10% từ train)
-│   └── test/                        # 500 ảnh Captcha kiểm thử độc lập
+Project_Captcha_CRNN_AI/
+├── app.py                         # Ứng dụng Web Demo trực tuyến (Gradio / Hugging Face Spaces)
+├── Dockerfile                     # Container đóng gói Web Demo chạy trên cổng 7860
+├── requirements-hf.txt            # Gói phụ thuộc rút gọn (CPU-only) cho Cloud Demo
+├── requirements.txt               # Gói phụ thuộc đầy đủ (bao gồm PyQt6 Desktop)
+├── config.yaml                    # Cấu hình siêu tham số, đường dẫn & tiền xử lý
+├── main.py                        # Điểm vào CLI & khởi chạy giao diện PyQt6
 ├── models/
-│   ├── best_model.pt                # Trọng số mô hình CRNN + CTC đã huấn luyện tốt nhất
-│   └── training_curve.png           # Biểu đồ đường cong hội tụ Loss & Accuracy
-├── scripts/
-│   ├── split_data.py                # Chia dữ liệu từ data/raw sang train/val/test
-│   └── generate_synthetic_data.py   # Sinh dữ liệu Captcha tổng hợp để kiểm thử đa miền
-├── src/
-│   ├── config.py                    # Đọc và kiểm tra tính hợp lệ của config.yaml
-│   ├── preprocessing.py             # Pipeline tiền xử lý ảnh số (Grayscale, Threshold, Resize, Augmentation)
-│   ├── dataset.py                   # Lớp CaptchaDataset nạp ảnh và tự động trích nhãn từ tên file
-│   ├── model_crnn.py                # Kiến trúc mạng lai CRNN (CNN + BiLSTM + CTC Greedy Decode)
-│   ├── model.py                     # Kiến trúc mạng đối sánh CNN đa nhánh (Baseline v2)
-│   ├── train.py                     # Vòng lặp huấn luyện, AdamW, ReduceLROnPlateau, lưu checkpoint
-│   ├── predict.py                   # Suy luận nhận dạng 1 ảnh lẻ hoặc hàng loạt ảnh trong thư mục
-│   ├── evaluate.py                  # Đo đạc Character Accuracy và Exact Match Accuracy
-│   ├── curve.py                     # Lưu lịch sử huấn luyện và xuất biểu đồ hội tụ
-│   ├── gui_qt.py                    # Ứng dụng Desktop PyQt6 (Tab Nhận dạng & Tab Huấn luyện đa luồng)
-│   └── utils.py                     # Các hàm tiện ích mã hóa / giải mã chuỗi ký tự
-└── ui/
-    └── main_window.ui               # Giao diện thiết kế Qt Designer
+│   ├── best_model.pt              # Trọng số mô hình CRNN + CTC đã huấn luyện tốt nhất
+│   └── training_curve.png         # Biểu đồ Loss & Accuracy theo Epoch
+├── data/test/                     # Tập ảnh kiểm thử thực tế
+├── docs/screenshots/              # Ảnh chụp giao diện ứng dụng thực tế
+└── src/
+    ├── model_crnn.py              # Kiến trúc mạng CRNN + BiLSTM + Greedy CTC Decode
+    ├── preprocessing.py           # Tiền xử lý ảnh nhị phân & Augmentation
+    ├── train.py / evaluate.py     # Huấn luyện CTCLoss & đánh giá độ chính xác
+    ├── predict.py                 # Suy luận đơn lẻ / hàng loạt & Test-Time Augmentation
+    └── gui_qt.py                  # Giao diện Desktop PyQt6 đa luồng (QThread)
 ```
 
 ---
 
-## ⚙️ Cài đặt môi trường
+## 6. Cài đặt & Hướng dẫn sử dụng
 
-Yêu cầu **Python 3.10+**. Cài đặt các thư viện cần thiết bằng `pip`:
+### Chạy Web Demo trên trình duyệt (Gradio)
+```bash
+pip install -r requirements-hf.txt
+python app.py
+# Mở trình duyệt tại http://127.0.0.1:7860
+```
 
+### Chạy ứng dụng Desktop (PyQt6 GUI) & CLI
 ```bash
 pip install -r requirements.txt
-```
 
----
-
-## 🚀 Hướng dẫn sử dụng
-
-### 1. Khởi chạy ứng dụng giao diện Desktop (PyQt6 GUI)
-
-```bash
+# 1. Mở giao diện Desktop PyQt6
 python main.py gui
-# Hoặc chạy trực tiếp không cần tham số:
-python main.py
-```
 
-* **Tab Nhận dạng:** Hỗ trợ **kéo – thả (Drag & Drop)** tệp ảnh trực tiếp vào khung hoặc bấm **"Chọn ảnh..."**, nhấn **"Nhận dạng"** để xem chuỗi giải mã và điểm tin cậy (**Confidence**). Hỗ trợ **"Chọn thư mục..."** để giải mã hàng loạt ảnh.
-* **Tab Huấn luyện:** Cho phép tùy chỉnh `Epochs`, `Batch size`, `Learning rate` và theo dõi tiến trình huấn luyện thời gian thực trên luồng độc lập (`QThread`).
-
-### 2. Đánh giá độ chính xác trên tập kiểm thử (Evaluate)
-
-```bash
+# 2. Đánh giá độ chính xác trên tập kiểm thử
 python main.py evaluate -d data/test
-```
 
-Kết quả đầu ra:
-```text
-Độ chính xác ký tự (char accuracy): 0.9456
-Độ chính xác cả chuỗi (exact match): 0.8640
-```
-
-### 3. Nhận dạng ảnh đơn hoặc cả thư mục bằng dòng lệnh (Predict CLI)
-
-```bash
-# Dự đoán 1 ảnh Captcha bất kỳ
+# 3. Dự đoán 1 ảnh hoặc cả thư mục bằng CLI
 python main.py predict -i data/test/aabos.png
-
-# Dự đoán toàn bộ ảnh trong một thư mục
-python main.py predict -d data/test
 ```
-
-### 4. Huấn luyện mô hình (Train CLI)
-
-```bash
-# Huấn luyện theo cấu hình chuẩn trong config.yaml
-python main.py train
-
-# Tùy chỉnh siêu tham số hoặc tiếp tục huấn luyện từ checkpoint
-python main.py train --epochs 200 --batch-size 32 --lr 0.001 --resume
-```
-
-### 5. Sinh dữ liệu Captcha giả lập (Synthetic Generator)
-
-```bash
-python scripts/generate_synthetic_data.py -n 500 -o data/raw
-python main.py split
-```
-
